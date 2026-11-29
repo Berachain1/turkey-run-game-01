@@ -1,0 +1,195 @@
+// Every danger and treat in the run: ovens to jump, carving knives that fall
+// from the sky, fences to clear, corn to grab and haystacks to hide in.
+// Each one knows how to draw itself and how it touches the turkey.
+export function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+export class Hazards {
+  constructor() {
+    this.ovens = [];
+    this.knives = [];
+    this.fences = [];
+    this.corns = [];
+    this.hays = [];
+  }
+
+  count() {
+    return this.ovens.length + this.knives.length + this.fences.length + this.corns.length + this.hays.length;
+  }
+
+  clearBehind(camX) {
+    const keep = (arr) => arr.filter((o) => o.x > camX - 260);
+    this.ovens = keep(this.ovens);
+    this.knives = keep(this.knives);
+    this.fences = keep(this.fences);
+    this.corns = keep(this.corns);
+    this.hays = keep(this.hays);
+  }
+
+  addOven(x) {
+    this.ovens.push({ x, w: 96, h: 118 });
+  }
+
+  addFence(x) {
+    this.fences.push({ x, w: 62, h: 56 });
+  }
+
+  addCorn(x, y) {
+    this.corns.push({ x, y, taken: false });
+  }
+
+  addHay(x) {
+    this.hays.push({ x, w: 140, h: 96 });
+  }
+
+  addKnife(x) {
+    this.knives.push({ x, y: -70, vy: 940, state: 'falling', t: 0 });
+  }
+
+  hayNear(x) {
+    for (const h of this.hays) {
+      if (Math.abs(x - (h.x + h.w / 2)) < 110) return h;
+    }
+    return null;
+  }
+
+  update(dt, turkey, sfx, onHit) {
+    for (const k of this.knives) {
+      if (k.state === 'falling') {
+        k.y += k.vy * dt;
+        if (k.y >= 640 - 84) {
+          k.y = 640 - 84;
+          k.state = 'stuck';
+          k.t = 0;
+        }
+      } else {
+        k.t += dt;
+        if (k.t > 1.4) k.state = 'gone';
+      }
+    }
+    this.knives = this.knives.filter((k) => k.state !== 'gone');
+    if (turkey.invulnT > 0 || turkey.dashT > 0) return;
+    const tb = turkey.box();
+    for (const o of this.ovens) {
+      if (overlap(tb, { x: o.x, y: 640 - o.h, w: o.w, h: o.h })) {
+        onHit('oven');
+        return;
+      }
+    }
+    for (const f of this.fences) {
+      if (overlap(tb, { x: f.x, y: 640 - f.h, w: f.w, h: f.h })) {
+        onHit('fence');
+        return;
+      }
+    }
+    for (const k of this.knives) {
+      if (k.state !== 'gone' && overlap(tb, { x: k.x - 8, y: k.y, w: 30, h: 84 })) {
+        onHit('knife');
+        return;
+      }
+    }
+    for (const c of this.corns) {
+      if (!c.taken && Math.abs(turkey.x - c.x) < 46 && Math.abs(turkey.y - 40 - c.y) < 52) {
+        c.taken = true;
+        sfx.pickup();
+      }
+    }
+  }
+
+  drawHay(ctx, camX) {
+    for (const h of this.hays) {
+      const sx = h.x - camX;
+      ctx.fillStyle = '#d9a441';
+      ctx.beginPath();
+      ctx.moveTo(sx, 640);
+      ctx.quadraticCurveTo(sx + h.w / 2, 640 - h.h - 26, sx + h.w, 640);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#b9822e';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const lx = sx + 16 + i * 19;
+        ctx.beginPath();
+        ctx.moveTo(lx, 640 - 12);
+        ctx.quadraticCurveTo(lx + 6, 600 - i * 4, lx + 2, 566 + i * 3);
+        ctx.stroke();
+      }
+    }
+  }
+
+  drawRest(ctx, camX, t) {
+    for (const o of this.ovens) {
+      const sx = o.x - camX;
+      ctx.fillStyle = '#374151';
+      ctx.fillRect(sx, 640 - o.h, o.w, o.h);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(sx + 10, 640 - o.h + 14, o.w - 20, 62);
+      const glow = 0.55 + Math.sin(t * 5 + o.x) * 0.25;
+      ctx.fillStyle = `rgba(249,115,22,${glow})`;
+      ctx.fillRect(sx + 16, 640 - o.h + 20, o.w - 32, 50);
+      ctx.fillStyle = '#f97316';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('OVEN', sx + o.w / 2, 640 - o.h + 92);
+      ctx.fillStyle = '#6b7280';
+      ctx.fillRect(sx + o.w / 2 - 4, 640 - o.h - 22, 8, 24);
+    }
+    for (const f of this.fences) {
+      const sx = f.x - camX;
+      ctx.fillStyle = '#8a5a2b';
+      ctx.fillRect(sx, 640 - f.h, 8, f.h);
+      ctx.fillRect(sx + f.w - 8, 640 - f.h, 8, f.h);
+      ctx.fillRect(sx, 640 - f.h + 8, f.w, 9);
+      ctx.fillRect(sx, 640 - f.h + 30, f.w, 9);
+    }
+    for (const k of this.knives) {
+      const sx = k.x - camX;
+      if (k.state === 'falling') {
+        ctx.fillStyle = 'rgba(220,38,38,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(sx + 7, 640, 26, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const alpha = k.state === 'stuck' ? Math.max(0.25, 1 - k.t * 0.5) : 1;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#d1d5db';
+      ctx.beginPath();
+      ctx.moveTo(sx, k.y);
+      ctx.lineTo(sx + 16, k.y + 14);
+      ctx.lineTo(sx + 16, k.y + 62);
+      ctx.lineTo(sx + 7, k.y + 84);
+      ctx.lineTo(sx, k.y + 62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(sx + 3, k.y - 16, 10, 18);
+      ctx.restore();
+    }
+    for (const c of this.corns) {
+      if (c.taken) continue;
+      const sx = c.x - camX;
+      const bob = Math.sin(t * 3 + c.x) * 4;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(sx, c.y + bob, 13, 20, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a16207';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx - 8, c.y + bob - 8);
+      ctx.lineTo(sx + 8, c.y + bob + 8);
+      ctx.moveTo(sx + 8, c.y + bob - 8);
+      ctx.lineTo(sx - 8, c.y + bob + 8);
+      ctx.stroke();
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.moveTo(sx - 12, c.y + bob + 14);
+      ctx.lineTo(sx, c.y + bob + 30);
+      ctx.lineTo(sx + 12, c.y + bob + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}

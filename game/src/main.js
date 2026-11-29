@@ -1,0 +1,350 @@
+// Gobble Dash: a turkey escapes Thanksgiving dinner. The game runs from a
+// title screen into a scrolling farmyard, barn and kitchen, chased by the
+// farmer, dodging ovens and falling carving knives, and ends caught or
+// escaped with a restart. `?shot=title|play|kitchen|end` composes one frozen
+// frame for screenshots; `?test=flow` runs the scripted state checks.
+import { Turkey, GROUND_Y } from './turkey.js';
+import { Farmer } from './farmer.js';
+import { Hazards } from './hazards.js';
+import { drawWorld } from './world.js';
+import { drawHud } from './hud.js';
+import { drawTitle, drawEnd } from './render.js';
+import { Input } from './input.js';
+import { Sfx } from './audio.js';
+import { stageAt, ESCAPE_METERS } from './stages.js';
+import { makeRng, range } from './random.js';
+
+const W = 1280;
+const H = 800;
+const PX_PER_M = 8;
+
+class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.input = new Input(canvas);
+    this.sfx = new Sfx();
+    const params = new URLSearchParams(location.search);
+    this.seedBase = Number(params.get('seed') || (Math.random() * 1e9) | 0);
+    this.rng = makeRng(this.seedBase);
+    this.state = 'title';
+    this.t = 0;
+    this.last = performance.now();
+    this.frozen = false;
+    this.best = 0;
+    try {
+      this.best = Number(localStorage.getItem('gobbleDashBest') || 0);
+    } catch {
+      this.best = 0;
+    }
+    this.statusEl = document.getElementById('status');
+    this.reset();
+    this.state = 'title';
+  }
+
+  reset() {
+    this.rng = makeRng(this.seedBase);
+    this.turkey = new Turkey();
+    this.farmer = new Farmer();
+    this.hazards = new Hazards();
+    this.score = 0;
+    this.corn = 0;
+    this.meters = 0;
+    this.lives = 3;
+    this.stageIdx = 0;
+    this.stageBonus = 0;
+    this.camX = 0;
+    this.shake = 0;
+    this.banner = 'Stage 1 — The Farmyard';
+    this.bannerT = 2.2;
+    this.alert = '';
+    this.alertT = 0;
+    this.result = null;
+    this.spawnAt = { knife: 45, oven: 130, fence: 65, hay: 95, corn: 32 };
+    this.farmer.x = -320;
+  }
+
+  start() {
+    this.reset();
+    this.state = 'play';
+    this.sfx.unlock();
+    this.sfx.gobble();
+    this._announce('Run! Escape the farmer and reach the woods.');
+  }
+
+  _announce(text) {
+    if (this.statusEl) this.statusEl.textContent = text;
+  }
+
+  _hit() {
+    if (this.turkey.invulnT > 0 || this.turkey.dashT > 0) return;
+    this.lives -= 1;
+    this.turkey.invulnT = 1.3;
+    this.shake = 12;
+    this.sfx.hit();
+    if (this.lives <= 0) this.endGame('caught');
+  }
+
+  endGame(result) {
+    if (this.state === 'end') return;
+    this.state = 'end';
+    this.result = result;
+    this.best = Math.max(this.best, Math.floor(this.meters));
+    try {
+      localStorage.setItem('gobbleDashBest', String(this.best));
+    } catch {
+      // Best distance is a nicety, never a crash.
+    }
+    if (result === 'caught') this.sfx.caught();
+    else this.sfx.escaped();
+    this._announce(result === 'caught' ? 'Caught by the farmer.' : 'Escaped to freedom!');
+  }
+
+  _spawnAhead(stage) {
+    const ahead = this.meters + 75;
+    const at = (m) => 120 + m * PX_PER_M;
+    while (this.spawnAt.knife < ahead) {
+      this.hazards.addKnife(at(this.spawnAt.knife) + range(this.rng, 0, 60));
+      this.spawnAt.knife += range(this.rng, stage.knifeEvery[0], stage.knifeEvery[1]);
+    }
+    while (this.spawnAt.oven < ahead) {
+      this.hazards.addOven(at(this.spawnAt.oven));
+      this.spawnAt.oven += range(this.rng, stage.ovenEvery[0], stage.ovenEvery[1]);
+    }
+    while (this.spawnAt.fence < ahead) {
+      this.hazards.addFence(at(this.spawnAt.fence));
+      this.spawnAt.fence += range(this.rng, stage.fenceEvery[0], stage.fenceEvery[1]);
+    }
+    while (this.spawnAt.hay < ahead) {
+      this.hazards.addHay(at(this.spawnAt.hay));
+      this.spawnAt.hay += range(this.rng, stage.hayEvery[0], stage.hayEvery[1]);
+    }
+    while (this.spawnAt.corn < ahead) {
+      const x0 = at(this.spawnAt.corn);
+      for (let i = 0; i < 3; i++) {
+        this.hazards.addCorn(x0 + i * 46, i % 2 === 0 ? GROUND_Y - 112 : GROUND_Y - 48);
+      }
+      this.spawnAt.corn += range(this.rng, stage.cornEvery[0], stage.cornEvery[1]);
+    }
+  }
+
+  update(dt) {
+    this.t += dt;
+    if (this.input.hit('KeyM')) this.sfx.muted = !this.sfx.muted;
+    if (this.state === 'title') {
+      if (this.input.hit('Enter', 'Space') || this.input.wasClicked()) this.start();
+      return;
+    }
+    if (this.state === 'end') {
+      if (this.input.hit('KeyR', 'Enter', 'Space') || this.input.wasClicked()) this.start();
+      return;
+    }
+    // Playing.
+    this.sfx.unlock();
+    if (this.input.hit('KeyH') && this.hazards.hayNear(this.turkey.x)) {
+      this.turkey.hide();
+      this.sfx.gobble();
+    }
+    this.turkey.update(dt, this.input, this.sfx);
+    this.meters = Math.max(0, (this.turkey.x - 120) / PX_PER_M);
+    const { index, stage } = stageAt(this.meters);
+    if (index !== this.stageIdx) {
+      this.stageIdx = index;
+      this.stageBonus = index * 250;
+      this.banner = `Stage ${index + 1} — ${stage.name}`;
+      this.bannerT = 2.4;
+      this.sfx.stageClear();
+    }
+    this.turkey.scared = this.farmer.state === 'chase' && this.farmer.distanceTo(this.turkey) < 520;
+    if (this.farmer.update(dt, this.turkey, stage.farmerMul, this.sfx) === 'caught') {
+      this.endGame('caught');
+      return;
+    }
+    if (this.farmer.justSpotted) {
+      this.alert = 'spotted';
+      this.alertT = 1.3;
+    }
+    if (this.turkey.hidden) this.alert = 'hidden';
+    else if (this.alert === 'hidden') this.alert = '';
+    if (this.alertT > 0) this.alertT -= dt;
+    if (this.bannerT > 0) this.bannerT -= dt;
+    this._spawnAhead(stage);
+    this.hazards.update(dt, this.turkey, this.sfx, () => this._hit());
+    this.hazards.clearBehind(this.camX);
+    this.corn = this.hazards.corns.filter((c) => c.taken).length;
+    this.score = Math.floor(this.meters) * 10 + this.corn * 50 + this.stageBonus;
+    this.camX = Math.max(0, this.turkey.x - 360);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.meters >= ESCAPE_METERS) this.endGame('escaped');
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.save();
+    if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    const { stage } = stageAt(this.meters);
+    drawWorld(ctx, stage, this.camX, this.t, W, H);
+    this.hazards.drawHay(ctx, this.camX);
+    this.turkey.draw(ctx, this.camX, this.t);
+    this.farmer.draw(ctx, this.camX, this.t);
+    this.hazards.drawRest(ctx, this.camX, this.t);
+    if (this.state === 'play') {
+      drawHud(ctx, {
+        score: this.score,
+        corn: this.corn,
+        meters: this.meters,
+        lives: this.lives,
+        dashFrac: this.turkey.dashReady() ? 1 : Math.max(0, Math.min(1, 1 - this.turkey.dashCd / 1.6)),
+        stageName: stage.name,
+        alert: this.alert,
+        alertT: this.alertT,
+        banner: this.banner,
+        bannerT: this.bannerT,
+        best: this.best,
+      });
+    }
+    if (this.state === 'title') drawTitle(ctx, W, H, this.best, this.t);
+    if (this.state === 'end') drawEnd(ctx, W, H, this.result, this.score, this.meters, this.best, this.t);
+    ctx.restore();
+  }
+
+  _frame(now) {
+    const dt = Math.min(0.033, Math.max(0.0001, (now - this.last) / 1000));
+    this.last = now;
+    if (!this.frozen) this.update(dt);
+    this.draw();
+    this.input.endFrame();
+    requestAnimationFrame((n) => this._frame(n));
+  }
+
+  composeShot(name) {
+    this.frozen = true;
+    this.t = 1.2;
+    this.best = 312;
+    if (name === 'title') {
+      this.state = 'title';
+      return;
+    }
+    this.reset();
+    // Frozen shots never show the stage-intro banner: it would sit over the
+    // middle of the frame (and the kitchen shot would wrongly say Stage 1).
+    this.banner = '';
+    this.bannerT = 0;
+    if (name === 'play') {
+      this.state = 'play';
+      this.turkey.x = 120 + 320 * PX_PER_M;
+      this.turkey.y = GROUND_Y - 118;
+      this.turkey.vy = 0;
+      this.turkey.onGround = false;
+      this.farmer.x = this.turkey.x - 280;
+      this.farmer.state = 'chase';
+      this.farmer.stateT = 0.4;
+      this.hazards.addFence(this.turkey.x + 190);
+      this.hazards.addOven(this.turkey.x + 430);
+      this.hazards.addKnife(this.turkey.x + 320);
+      this.hazards.knives[0].y = 180;
+      this.hazards.addCorn(this.turkey.x + 120, GROUND_Y - 112);
+      this.hazards.addCorn(this.turkey.x + 166, GROUND_Y - 112);
+      this.hazards.addCorn(this.turkey.x + 212, GROUND_Y - 48);
+      this.hazards.addHay(this.turkey.x - 260);
+      this.meters = 320;
+      this.corn = 4;
+      this.score = 320 * 10 + 4 * 50;
+      this.turkey.dashCd = 0.5;
+      this.alert = 'spotted';
+      this.alertT = 1.0;
+      this.camX = Math.max(0, this.turkey.x - 360);
+    } else if (name === 'kitchen') {
+      this.state = 'play';
+      this.meters = 1150;
+      this.stageIdx = 2;
+      this.stageBonus = 500;
+      this.turkey.x = 120 + 1150 * PX_PER_M;
+      this.turkey.dashT = 0.2;
+      this.turkey.dashCd = 1.2;
+      this.farmer.x = this.turkey.x - 210;
+      this.farmer.state = 'chase';
+      this.farmer.stateT = 0.5;
+      this.hazards.addOven(this.turkey.x + 380);
+      this.hazards.addKnife(this.turkey.x + 260);
+      this.hazards.knives[0].y = 120;
+      this.hazards.addCorn(this.turkey.x + 130, GROUND_Y - 112);
+      this.hazards.addHay(this.turkey.x - 300);
+      this.lives = 2;
+      this.corn = 9;
+      this.score = 1150 * 10 + 9 * 50 + 500;
+      this.alert = 'spotted';
+      this.alertT = 1.0;
+      this.camX = Math.max(0, this.turkey.x - 360);
+    } else if (name === 'end') {
+      this.state = 'end';
+      this.result = 'caught';
+      this.meters = 212;
+      this.score = 1840;
+      this.turkey.x = 900;
+      this.farmer.x = this.turkey.x - 34;
+      this.farmer.state = 'chase';
+      this.camX = 0;
+    }
+  }
+
+  runTests() {
+    const out = [];
+    const check = (name, pass) => out.push({ name, pass: !!pass });
+    try {
+      check('boots on title', this.state === 'title');
+      this.start();
+      check('enter starts play', this.state === 'play');
+      for (let i = 0; i < 120; i++) this.update(1 / 60);
+      check('turkey runs, meters and score grow', this.meters > 5 && this.score > 0);
+      this.input.pressed.add('ArrowUp');
+      this.update(1 / 60);
+      check('jump leaves the ground', this.turkey.y < GROUND_Y || this.turkey.vy < 0);
+      this.input.pressed.add('ShiftLeft');
+      this.update(1 / 60);
+      check('dash fires', this.turkey.dashT > 0);
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 3;
+      this._hit();
+      check('hit costs a life', this.lives === 2);
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this._hit();
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this._hit();
+      check('three hits end caught', this.state === 'end' && this.result === 'caught');
+      this.start();
+      check('restart works', this.state === 'play' && this.lives === 3);
+      this.turkey.x = 120 + 1501 * PX_PER_M;
+      this.update(1 / 60);
+      check('reaching 1500 m ends escaped', this.state === 'end' && this.result === 'escaped');
+      this.start();
+      this.hazards.addHay(this.turkey.x);
+      this.input.pressed.add('KeyH');
+      this.update(1 / 60);
+      check('H near a haystack hides the turkey', this.turkey.hidden === true);
+      this.start();
+      this.farmer.x = this.turkey.x - 300;
+      this.update(1 / 60);
+      check('farmer chases a visible turkey', this.farmer.state === 'chase');
+    } catch (e) {
+      out.push({ name: 'no exception: ' + e.message, pass: false });
+    }
+    const json = JSON.stringify(out);
+    const pre = document.createElement('pre');
+    pre.id = 'testout';
+    pre.textContent = json;
+    document.body.appendChild(pre);
+    document.title = 'TEST:' + json;
+  }
+}
+
+const canvas = document.getElementById('game');
+const game = new Game(canvas);
+window.__gobble = game;
+const params = new URLSearchParams(location.search);
+if (params.get('shot')) game.composeShot(params.get('shot'));
+if (params.get('test') === 'flow') setTimeout(() => game.runTests(), 60);
+requestAnimationFrame((n) => game._frame(n));
