@@ -121,6 +121,17 @@ function drawKitchen(ctx, camX, t, W) {
     ctx.lineTo(x, GROUND_Y);
     ctx.stroke();
   }
+  // Hanging rod: a dark metal rail across the wall, mounted at both ends.
+  // Drawn before the window so the window frame covers the rail where the
+  // two cross, and full-width so the pans always hang from it even as they
+  // drift with their own parallax.
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(0, 250, W, 10);
+  ctx.fillStyle = '#6b7280';
+  ctx.fillRect(0, 250, W, 3);
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(18, 244, 12, 22);
+  ctx.fillRect(W - 30, 244, 12, 22);
   // Window.
   const wx = 880 - camX * 0.1;
   ctx.fillStyle = '#7c4a1e';
@@ -135,17 +146,39 @@ function drawKitchen(ctx, camX, t, W) {
   ctx.beginPath();
   ctx.ellipse(wx + 100, 260, 110, 26, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Hanging pans.
-  ctx.strokeStyle = '#374151';
-  ctx.lineWidth = 4;
+  // Hanging pans: filled metal discs with a bright rim, a handle sticking
+  // out to one side and a hook up to the rod — so they read as pans hanging
+  // from the rail, not empty black rings.
   for (let i = 0; i < 3; i++) {
     const px = 180 + i * 150 - (camX * 0.05 % 60);
+    // Hook from the rod down to the pan.
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px, 262);
+    ctx.lineTo(px, 298);
+    ctx.stroke();
+    // Handle sticking out to the right.
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px + 26, 330);
+    ctx.lineTo(px + 66, 330);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    // Pan body: filled metal disc with a bright rim and an inner ring.
+    ctx.fillStyle = '#4b5563';
     ctx.beginPath();
     ctx.arc(px, 330, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 4;
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(px, 300);
-    ctx.lineTo(px, 272);
+    ctx.arc(px, 330, 21, 0, Math.PI * 2);
     ctx.stroke();
   }
 }
