@@ -68,6 +68,7 @@ class Game {
     this.alertT = 0;
     this.hitMsg = '';
     this.hitMsgT = 0;
+    this.hitBox = null;
     this.floaters = [];
     this.lastHitCause = null;
     this.endCause = null;
@@ -88,13 +89,18 @@ class Game {
     if (this.statusEl) this.statusEl.textContent = text;
   }
 
-  _hit(cause) {
+  // A hit stops the turkey's run for a moment and marks the hazard that
+  // caused it, so the banner's cause is still visible next to the turkey
+  // instead of scrolling away behind it.
+  _hit(cause, box) {
     if (this.turkey.invulnT > 0 || this.turkey.dashT > 0) return;
     this.lives -= 1;
     this.turkey.invulnT = 1.3;
+    this.turkey.stumbleT = 0.7;
     this.shake = 12;
     this.sfx.hit();
     this.lastHitCause = cause || null;
+    this.hitBox = box || null;
     this.hitMsg = HIT_MESSAGES[cause] || 'OUCH! — 1 life lost';
     this.hitMsgT = 1.4;
     if (this.lives <= 0) this.endGame('outOfLives', cause);
@@ -200,7 +206,7 @@ class Game {
     for (const f of this.floaters) f.t -= dt;
     this.floaters = this.floaters.filter((f) => f.t > 0);
     this._spawnAhead(stage);
-    this.hazards.update(dt, this.turkey, this.sfx, (cause) => this._hit(cause), (x, y) => this._cornPickup(x, y));
+    this.hazards.update(dt, this.turkey, this.sfx, (cause, box) => this._hit(cause, box), (x, y) => this._cornPickup(x, y));
     this.hazards.clearBehind(this.camX);
     this.corn = this.hazards.corns.filter((c) => c.taken).length;
     this.score = Math.floor(this.meters) * 10 + this.corn * 50 + this.stageBonus;
@@ -234,6 +240,8 @@ class Game {
         bannerT: this.bannerT,
         hitMsg: this.hitMsg,
         hitMsgT: this.hitMsgT,
+        hitBox: this.hitBox,
+        camX: this.camX,
         best: this.best,
       });
     }
@@ -364,6 +372,15 @@ class Game {
       check('hit shows a message', this.hitMsg.length > 0 && this.hitMsgT > 0);
       this.turkey.invulnT = 0;
       this.turkey.dashT = 0;
+      this.lives = 3;
+      const xBeforeHit = this.turkey.x;
+      this._hit('fence', { x: this.turkey.x, y: 640 - 56, w: 62, h: 56 });
+      for (let i = 0; i < 10; i++) this.update(1 / 60);
+      check('hit stumbles the turkey at the hazard', this.turkey.x === xBeforeHit);
+      check('hit marks the hazard that hurt it', this.hitBox !== null && this.hitBox.x === xBeforeHit && this.hitBox.w === 62);
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 2;
       this._hit('knife');
       check('knife hit names the knife', this.hitMsg.includes('KNIFE') && this.lastHitCause === 'knife');
       this.turkey.invulnT = 0;

@@ -76,13 +76,13 @@ export class Hazards {
     const tb = turkey.box();
     for (const o of this.ovens) {
       if (overlap(tb, { x: o.x, y: 640 - o.h, w: o.w, h: o.h })) {
-        onHit('oven');
+        onHit('oven', { x: o.x, y: 640 - o.h, w: o.w, h: o.h });
         return;
       }
     }
     for (const f of this.fences) {
       if (overlap(tb, { x: f.x, y: 640 - f.h, w: f.w, h: f.h })) {
-        onHit('fence');
+        onHit('fence', { x: f.x, y: 640 - f.h, w: f.w, h: f.h });
         return;
       }
     }
@@ -90,7 +90,7 @@ export class Hazards {
       // The hitbox follows the drawn blade: 16 px wide, from the knife's
       // tip down to where it sticks, never the wider box it used to be.
       if (k.state === 'falling' && overlap(tb, { x: k.x, y: k.y, w: 16, h: 84 })) {
-        onHit('knife');
+        onHit('knife', { x: k.x, y: k.y, w: 16, h: 84 });
         return;
       }
     }

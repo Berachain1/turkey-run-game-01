@@ -17,6 +17,7 @@ export class Turkey {
     this.dashT = 0;
     this.dashCd = 0;
     this.invulnT = 0;
+    this.stumbleT = 0;
     this.hidden = false;
     this.hiddenT = 0;
     this.scared = false;
@@ -32,6 +33,7 @@ export class Turkey {
   }
 
   update(dt, input, sfx) {
+    if (this.stumbleT > 0) this.stumbleT -= dt;
     if (this.hidden) {
       this.hiddenT += dt;
       if (input.hit('KeyH', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space') || input.wasClicked()) {
@@ -68,8 +70,12 @@ export class Turkey {
       this.onGround = true;
     }
     this.speed = speed;
-    this.x += speed * dt;
-    this.legPhase += dt * speed * 0.055;
+    // A stumble freezes the run in place, so the turkey is still next to
+    // the hazard that hurt it while the hit banner is up.
+    if (this.stumbleT <= 0) {
+      this.x += speed * dt;
+      this.legPhase += dt * speed * 0.055;
+    }
   }
 
   hide() {

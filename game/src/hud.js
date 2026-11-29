@@ -128,6 +128,31 @@ export function drawHud(ctx, g) {
     ctx.fillText(g.hitMsg, W / 2, 440 + 12);
     ctx.restore();
   }
+  // Hit highlight: a flashing red outline around the hazard that just
+  // cost a life, so the banner's cause is visible next to the turkey
+  // instead of floating over empty ground.
+  if (g.hitMsg && g.hitMsgT > 0 && g.hitBox) {
+    const sx = g.hitBox.x - g.camX;
+    const sy = g.hitBox.y;
+    const flash = Math.floor(g.hitMsgT * 8) % 2 === 0;
+    ctx.save();
+    ctx.globalAlpha = flash ? 1 : 0.45;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(sx - 6, sy - 6, g.hitBox.w + 12, g.hitBox.h + 12, 8);
+    ctx.stroke();
+    if (sy > 494) {
+      ctx.fillStyle = '#ef4444';
+      ctx.font = 'bold 40px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.lineWidth = 6;
+      ctx.strokeText('!', sx + g.hitBox.w / 2, sy - 14);
+      ctx.fillText('!', sx + g.hitBox.w / 2, sy - 14);
+    }
+    ctx.restore();
+  }
   if (g.bannerT > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, g.bannerT);
