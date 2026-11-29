@@ -5,6 +5,61 @@ export function overlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+// A corn cob that reads as corn at a glance: a golden cob with rows of
+// kernels, green husk leaves wrapping its foot and a little stalk. Drawn
+// at scale s around (x, y); the same shape serves the world corn and the
+// small HUD icon, so the pickup never looks like a yellow X again.
+export function drawCornCob(ctx, x, y, s) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  // Husk leaves wrapping the foot of the cob.
+  ctx.fillStyle = '#16a34a';
+  ctx.beginPath();
+  ctx.moveTo(-12, 6);
+  ctx.quadraticCurveTo(-20, 22, -8, 30);
+  ctx.quadraticCurveTo(-6, 16, -4, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(12, 6);
+  ctx.quadraticCurveTo(20, 22, 8, 30);
+  ctx.quadraticCurveTo(6, 16, 4, 8);
+  ctx.closePath();
+  ctx.fill();
+  // Golden cob, slightly tapered toward the tip.
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 11, 19, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Kernel rows, clipped to the cob so no dot escapes its edge.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 11, 19, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#eab308';
+  for (let row = 0; row < 4; row++) {
+    for (let col = -1; col <= 1; col++) {
+      ctx.beginPath();
+      ctx.arc(col * 6, -16 + row * 9, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  // Pale tip and a short stalk peeking between the leaves.
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.ellipse(0, -20, 6, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#166534';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 24);
+  ctx.lineTo(0, 34);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export class Hazards {
   constructor() {
     this.ovens = [];
@@ -177,25 +232,7 @@ export class Hazards {
       if (c.taken) continue;
       const sx = c.x - camX;
       const bob = Math.sin(t * 3 + c.x) * 4;
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.ellipse(sx, c.y + bob, 13, 20, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#a16207';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(sx - 8, c.y + bob - 8);
-      ctx.lineTo(sx + 8, c.y + bob + 8);
-      ctx.moveTo(sx + 8, c.y + bob - 8);
-      ctx.lineTo(sx - 8, c.y + bob + 8);
-      ctx.stroke();
-      ctx.fillStyle = '#16a34a';
-      ctx.beginPath();
-      ctx.moveTo(sx - 12, c.y + bob + 14);
-      ctx.lineTo(sx, c.y + bob + 30);
-      ctx.lineTo(sx + 12, c.y + bob + 14);
-      ctx.closePath();
-      ctx.fill();
+      drawCornCob(ctx, sx, c.y + bob, 1);
     }
   }
 }

@@ -2,6 +2,7 @@
 // progress bar and stage top-center, lives top-right, dash meter
 // bottom-left, and the alerts that tell the player the farmer spotted
 // them or that they are safely hidden.
+import { drawCornCob } from './hazards.js';
 function heart(ctx, x, y, s, filled) {
   ctx.save();
   ctx.translate(x, y);
@@ -20,25 +21,8 @@ function heart(ctx, x, y, s, filled) {
 }
 
 function cornIcon(ctx, x, y) {
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.ellipse(x, y, 6, 9, 0.15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#a16207';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(x - 4, y - 4);
-  ctx.lineTo(x + 4, y + 4);
-  ctx.moveTo(x + 4, y - 4);
-  ctx.lineTo(x - 4, y + 4);
-  ctx.stroke();
-  ctx.fillStyle = '#16a34a';
-  ctx.beginPath();
-  ctx.moveTo(x - 5, y + 7);
-  ctx.lineTo(x, y + 14);
-  ctx.lineTo(x + 5, y + 7);
-  ctx.closePath();
-  ctx.fill();
+  // The same cob as in the world, small: golden kernels, green husk.
+  drawCornCob(ctx, x, y, 0.45);
 }
 
 export function drawHud(ctx, g) {

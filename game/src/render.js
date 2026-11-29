@@ -114,21 +114,22 @@ export function drawTitle(ctx, W, H, best, t) {
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText('Yellow corn = +50 points each — optional, grab it if you like.', W / 2, 404);
   ctx.fillStyle = 'rgba(20,12,4,0.72)';
-  rr(ctx, W / 2 - 330, 428, 660, 150, 18);
+  rr(ctx, W / 2 - 330, 420, 660, 186, 18);
   ctx.fill();
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 470);
-  ctx.fillText('SHIFT or CLICK — dash', W / 2, 506);
-  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 542);
+  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 458);
+  ctx.fillText('Press jump twice in the air — double jump', W / 2, 492);
+  ctx.fillText('SHIFT or CLICK — dash', W / 2, 526);
+  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 560);
   const show = blink(t);
   ctx.fillStyle = show ? '#fff' : '#fcd34d';
   ctx.font = 'bold 34px sans-serif';
-  ctx.fillText('Press ENTER or click to play', W / 2, 622);
+  ctx.fillText('Press ENTER or click to play', W / 2, 646);
   if (best > 0) {
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 680);
+    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 704);
   }
 }
 

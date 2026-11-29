@@ -361,6 +361,11 @@ class Game {
       this.input.pressed.add('ArrowUp');
       this.update(1 / 60);
       check('jump leaves the ground', this.turkey.y < GROUND_Y || this.turkey.vy < 0);
+      // A second jump press mid-air lifts the turkey again — the double
+      // jump that clears an oven with room to spare.
+      this.input.pressed.add('ArrowUp');
+      this.update(1 / 60);
+      check('double jump fires mid-air', this.turkey.vy < -500 && this.turkey.jumpsUsed === 2);
       this.input.pressed.add('ShiftLeft');
       this.update(1 / 60);
       check('dash fires', this.turkey.dashT > 0);
@@ -430,6 +435,22 @@ class Game {
       this.hazards.addCorn(this.turkey.x, this.turkey.y - 40);
       this.update(1 / 60);
       check('corn pickup shows +50 floater', this.corn === 1 && this.floaters.length > 0 && this.floaters[0].text === '+50');
+      // Double jump clears an oven: run at it, jump, jump again in the
+      // air, and fly over without losing a life.
+      this.start();
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 3;
+      const ovenX = this.turkey.x + 160;
+      this.hazards.addOven(ovenX);
+      for (let i = 0; i < 18; i++) this.update(1 / 60);
+      this.input.pressed.add('ArrowUp');
+      this.update(1 / 60);
+      for (let i = 0; i < 10; i++) this.update(1 / 60);
+      this.input.pressed.add('ArrowUp');
+      this.update(1 / 60);
+      for (let i = 0; i < 50; i++) this.update(1 / 60);
+      check('double jump clears the oven', this.lives === 3 && this.turkey.x > ovenX + 96);
     } catch (e) {
       out.push({ name: 'no exception: ' + e.message, pass: false });
     }

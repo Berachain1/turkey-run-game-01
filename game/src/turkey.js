@@ -12,6 +12,7 @@ export class Turkey {
     this.y = GROUND_Y;
     this.vy = 0;
     this.onGround = true;
+    this.jumpsUsed = 0;
     this.facing = 1;
     this.legPhase = 0;
     this.dashT = 0;
@@ -58,9 +59,18 @@ export class Turkey {
         sfx.dash();
       }
     }
-    if (input.hit('ArrowUp', 'KeyW', 'Space') && this.onGround) {
-      this.vy = JUMP_V;
-      this.onGround = false;
+    // Double jump: one press on the ground, a second press in the air for
+    // a second lift (~0.9x the first), so an oven is cleared with room to
+    // spare instead of clipping its top edge. The air jump resets on landing.
+    if (input.hit('ArrowUp', 'KeyW', 'Space')) {
+      if (this.onGround) {
+        this.vy = JUMP_V;
+        this.onGround = false;
+        this.jumpsUsed = 1;
+      } else if (this.jumpsUsed < 2) {
+        this.vy = JUMP_V * 0.9;
+        this.jumpsUsed = 2;
+      }
     }
     this.vy += GRAVITY * dt;
     this.y += this.vy * dt;
@@ -68,6 +78,7 @@ export class Turkey {
       this.y = GROUND_Y;
       this.vy = 0;
       this.onGround = true;
+      this.jumpsUsed = 0;
     }
     this.speed = speed;
     // A stumble freezes the run in place, so the turkey is still next to
@@ -159,11 +170,21 @@ export class Turkey {
     ctx.beginPath();
     ctx.ellipse(sx + 4, this.y - 40, 24, 20, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Wing.
+    // Wing: it flaps hard while the turkey is airborne, so every jump
+    // reads as a bird flying, and rests folded while it runs on the ground.
+    ctx.save();
+    ctx.translate(sx - 4, this.y - 50);
+    const flap = this.onGround ? -0.35 : -0.15 + Math.sin(t * 20) * 0.85;
+    ctx.rotate(flap);
     ctx.fillStyle = '#6d4423';
     ctx.beginPath();
-    ctx.ellipse(sx - 6, this.y - 46, 18, 13, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(-10, 0, 18, 12, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#5a3a1e';
+    ctx.beginPath();
+    ctx.ellipse(-22, 3, 8, 4, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     // Head.
     ctx.fillStyle = '#8b5a2b';
     ctx.beginPath();

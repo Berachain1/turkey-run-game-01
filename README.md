@@ -8,7 +8,7 @@ A turkey escape game for the [make.fun bounty](https://make.fun/bounty/turkey-ru
 
 ## Play
 
-- Arrow keys / WASD — run and jump
+- Arrow keys / WASD — run and jump (press jump again in the air for a double jump)
 - Shift or click — dash (a brief speed burst, short cooldown)
 - H near a haystack — hide until the farmer loses your trail
 - M — mute
