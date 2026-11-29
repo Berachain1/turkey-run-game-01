@@ -21,7 +21,6 @@ const PX_PER_M = 8;
 // What the hit banner says, naming the hazard that cost the life.
 const HIT_MESSAGES = {
   oven: 'OUCH! HIT THE OVEN — 1 life lost',
-  fence: 'TRIPPED ON A FENCE! — 1 life lost',
   knife: 'KNIFE! — 1 life lost',
 };
 
@@ -73,7 +72,7 @@ class Game {
     this.lastHitCause = null;
     this.endCause = null;
     this.result = null;
-    this.spawnAt = { knife: 45, oven: 130, fence: 65, hay: 95, corn: 32 };
+    this.spawnAt = { knife: 45, oven: 130, hay: 95, corn: 32 };
     this.farmer.x = -320;
   }
 
@@ -145,10 +144,6 @@ class Game {
       this.hazards.addOven(at(this.spawnAt.oven));
       this.spawnAt.oven += range(this.rng, stage.ovenEvery[0], stage.ovenEvery[1]);
     }
-    while (this.spawnAt.fence < ahead) {
-      this.hazards.addFence(at(this.spawnAt.fence));
-      this.spawnAt.fence += range(this.rng, stage.fenceEvery[0], stage.fenceEvery[1]);
-    }
     while (this.spawnAt.hay < ahead) {
       this.hazards.addHay(at(this.spawnAt.hay));
       this.spawnAt.hay += range(this.rng, stage.hayEvery[0], stage.hayEvery[1]);
@@ -210,7 +205,13 @@ class Game {
     this.hazards.clearBehind(this.camX);
     this.corn = this.hazards.corns.filter((c) => c.taken).length;
     this.score = Math.floor(this.meters) * 10 + this.corn * 50 + this.stageBonus;
-    this.camX = Math.max(0, this.turkey.x - 360);
+    // Smooth camera follow: the camera chases the turkey instead of
+    // hard-locking to it, so a jump (especially with air carry) visibly
+    // moves the turkey forward on screen and the camera catches up after
+    // landing. Frozen shots never run update(), so their camX is untouched.
+    const targetCamX = Math.max(0, this.turkey.x - 360);
+    this.camX += (targetCamX - this.camX) * Math.min(1, dt * 4);
+    if (this.camX < 0) this.camX = 0;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
     if (this.meters >= ESCAPE_METERS) this.endGame('escaped');
   }
@@ -298,7 +299,6 @@ class Game {
       this.farmer.x = this.turkey.x - 280;
       this.farmer.state = 'chase';
       this.farmer.stateT = 0.4;
-      this.hazards.addFence(this.turkey.x + 190);
       this.hazards.addOven(this.turkey.x + 430);
       this.hazards.addKnife(this.turkey.x + 320);
       this.hazards.knives[0].y = 180;
@@ -379,10 +379,14 @@ class Game {
       this.turkey.dashT = 0;
       this.lives = 3;
       const xBeforeHit = this.turkey.x;
-      this._hit('fence', { x: this.turkey.x, y: 640 - 56, w: 62, h: 56 });
+      // The hit test uses the oven's own size, so it stays true whatever
+      // the oven measures after a retune.
+      this.hazards.addOven(this.turkey.x);
+      const ob = this.hazards.ovens[this.hazards.ovens.length - 1];
+      this._hit('oven', { x: ob.x, y: 640 - ob.h, w: ob.w, h: ob.h });
       for (let i = 0; i < 10; i++) this.update(1 / 60);
       check('hit stumbles the turkey at the hazard', this.turkey.x === xBeforeHit);
-      check('hit marks the hazard that hurt it', this.hitBox !== null && this.hitBox.x === xBeforeHit && this.hitBox.w === 62);
+      check('hit marks the hazard that hurt it', this.hitBox !== null && this.hitBox.x === xBeforeHit && this.hitBox.w === ob.w);
       this.turkey.invulnT = 0;
       this.turkey.dashT = 0;
       this.lives = 2;
@@ -451,6 +455,38 @@ class Game {
       this.update(1 / 60);
       for (let i = 0; i < 50; i++) this.update(1 / 60);
       check('double jump clears the oven', this.lives === 3 && this.turkey.x > ovenX + 96);
+      // A single jump clears the oven too: run at it, jump once when it
+      // is a short hop ahead, and fly over without losing a life. The
+      // jump fires mid-window: with jump speed 820 and gravity 2400 the
+      // feet stay above the oven's top between t1 and t2 after the jump,
+      // and the turkey covers that span at jump-carry speed (1.5x the
+      // run speed, turkey.js), so the gap at the jump must sit between
+      // the two bounds below. If those bounds cross (lo > hi) no single
+      // jump can clear the oven, and this check rightly fails.
+      this.start();
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 3;
+      this.spawnAt.knife = 1e9;
+      this.spawnAt.oven = 1e9;
+      this.spawnAt.hay = 1e9;
+      this.spawnAt.corn = 1e9;
+      const ovenX2 = this.turkey.x + 200;
+      this.hazards.addOven(ovenX2);
+      const ob2 = this.hazards.ovens[this.hazards.ovens.length - 1];
+      const disc = Math.sqrt(820 * 820 - 4800 * ob2.h);
+      const t1 = (820 - disc) / 2400;
+      const t2 = (820 + disc) / 2400;
+      const airSpeed = 270 * 1.5;
+      const lo = 24 + t1 * airSpeed;
+      const hi = t2 * airSpeed - (ob2.w + 24);
+      const gap = (lo + hi) / 2;
+      const framesToGap = Math.max(0, Math.round((200 - gap) / 4.5));
+      for (let i = 0; i < framesToGap; i++) this.update(1 / 60);
+      this.input.pressed.add('ArrowUp');
+      this.update(1 / 60);
+      for (let i = 0; i < 60; i++) this.update(1 / 60);
+      check('single jump clears the oven', this.lives === 3 && this.turkey.x > ovenX2 + ob2.w);
     } catch (e) {
       out.push({ name: 'no exception: ' + e.message, pass: false });
     }

@@ -1,5 +1,5 @@
 // Every danger and treat in the run: ovens to jump, carving knives that fall
-// from the sky, fences to clear, corn to grab and haystacks to hide in.
+// from the sky, corn to grab and haystacks to hide in.
 // Each one knows how to draw itself and how it touches the turkey.
 export function overlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -64,30 +64,26 @@ export class Hazards {
   constructor() {
     this.ovens = [];
     this.knives = [];
-    this.fences = [];
     this.corns = [];
     this.hays = [];
   }
 
   count() {
-    return this.ovens.length + this.knives.length + this.fences.length + this.corns.length + this.hays.length;
+    return this.ovens.length + this.knives.length + this.corns.length + this.hays.length;
   }
 
   clearBehind(camX) {
     const keep = (arr) => arr.filter((o) => o.x > camX - 260);
     this.ovens = keep(this.ovens);
     this.knives = keep(this.knives);
-    this.fences = keep(this.fences);
     this.corns = keep(this.corns);
     this.hays = keep(this.hays);
   }
 
   addOven(x) {
-    this.ovens.push({ x, w: 96, h: 118 });
-  }
-
-  addFence(x) {
-    this.fences.push({ x, w: 62, h: 56 });
+    // A low, narrow oven: a single jump clears it with room to spare,
+    // so passing one never needs perfect timing or a double jump.
+    this.ovens.push({ x, w: 80, h: 90 });
   }
 
   addCorn(x, y) {
@@ -135,12 +131,6 @@ export class Hazards {
         return;
       }
     }
-    for (const f of this.fences) {
-      if (overlap(tb, { x: f.x, y: 640 - f.h, w: f.w, h: f.h })) {
-        onHit('fence', { x: f.x, y: 640 - f.h, w: f.w, h: f.h });
-        return;
-      }
-    }
     for (const k of this.knives) {
       // The hitbox follows the drawn blade: 16 px wide, from the knife's
       // tip down to where it sticks, never the wider box it used to be.
@@ -181,28 +171,24 @@ export class Hazards {
 
   drawRest(ctx, camX, t) {
     for (const o of this.ovens) {
+      // Every measure follows the oven's own w/h, so a shorter or
+      // narrower oven still draws as one piece: body, door, hot glow,
+      // label on the door below the glow, chimney on top.
       const sx = o.x - camX;
+      const top = 640 - o.h;
       ctx.fillStyle = '#374151';
-      ctx.fillRect(sx, 640 - o.h, o.w, o.h);
+      ctx.fillRect(sx, top, o.w, o.h);
       ctx.fillStyle = '#111827';
-      ctx.fillRect(sx + 10, 640 - o.h + 14, o.w - 20, 62);
+      ctx.fillRect(sx + 8, top + 10, o.w - 16, o.h - 24);
       const glow = 0.55 + Math.sin(t * 5 + o.x) * 0.25;
       ctx.fillStyle = `rgba(249,115,22,${glow})`;
-      ctx.fillRect(sx + 16, 640 - o.h + 20, o.w - 32, 50);
+      ctx.fillRect(sx + 12, top + 16, o.w - 24, o.h - 40);
       ctx.fillStyle = '#f97316';
-      ctx.font = 'bold 13px sans-serif';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('OVEN', sx + o.w / 2, 640 - o.h + 92);
+      ctx.fillText('OVEN', sx + o.w / 2, top + o.h - 6);
       ctx.fillStyle = '#6b7280';
-      ctx.fillRect(sx + o.w / 2 - 4, 640 - o.h - 22, 8, 24);
-    }
-    for (const f of this.fences) {
-      const sx = f.x - camX;
-      ctx.fillStyle = '#8a5a2b';
-      ctx.fillRect(sx, 640 - f.h, 8, f.h);
-      ctx.fillRect(sx + f.w - 8, 640 - f.h, 8, f.h);
-      ctx.fillRect(sx, 640 - f.h + 8, f.w, 9);
-      ctx.fillRect(sx, 640 - f.h + 30, f.w, 9);
+      ctx.fillRect(sx + o.w / 2 - 4, top - 22, 8, 24);
     }
     for (const k of this.knives) {
       const sx = k.x - camX;

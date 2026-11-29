@@ -80,6 +80,11 @@ export class Turkey {
       this.onGround = true;
       this.jumpsUsed = 0;
     }
+    // Jump carry: while airborne the turkey covers 1.5x the ground, so a
+    // single jump carries it over an oven instead of dropping it onto the
+    // far edge. The double jump gets the same carry. (The jump's height
+    // was never the problem — its horizontal reach was.)
+    if (!this.onGround) speed *= 1.5;
     this.speed = speed;
     // A stumble freezes the run in place, so the turkey is still next to
     // the hazard that hurt it while the hit banner is up.

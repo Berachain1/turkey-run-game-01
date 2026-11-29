@@ -109,7 +109,7 @@ export function drawTitle(ctx, W, H, best, t) {
   ctx.fillText('Run 1500 m to the woods — 3 lives.', W / 2, 340);
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText("Jump the ovens and fences, dodge the falling knives, don't let the farmer catch you.", W / 2, 372);
+  ctx.fillText("Jump the ovens, dodge the falling knives, don't let the farmer catch you.", W / 2, 372);
   ctx.fillStyle = '#facc15';
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText('Yellow corn = +50 points each — optional, grab it if you like.', W / 2, 404);
@@ -138,7 +138,6 @@ export function drawTitle(ctx, W, H, best, t) {
 const OUT_OF_LIVES_LINES = {
   oven: 'The oven got you one time too many',
   knife: 'The third knife finished the run',
-  fence: 'The fence tripped you for the last time',
 };
 
 export function drawEnd(ctx, W, H, result, score, meters, best, t, cause) {
