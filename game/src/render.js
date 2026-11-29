@@ -102,29 +102,33 @@ export function drawTitle(ctx, W, H, best, t) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 30px sans-serif';
   ctx.fillText("A turkey's great escape from Thanksgiving dinner", W / 2, 300);
-  // The goal, in plain words: where to run, what to dodge.
+  // The goal, in plain words: where to run, what to dodge, and what the
+  // yellow corn is worth, so no pickup is a mystery.
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('Run 1500 m to the woods — 3 lives.', W / 2, 342);
+  ctx.fillText('Run 1500 m to the woods — 3 lives.', W / 2, 340);
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText("Jump the ovens and fences, dodge the falling knives, don't let the farmer catch you.", W / 2, 374);
+  ctx.fillText("Jump the ovens and fences, dodge the falling knives, don't let the farmer catch you.", W / 2, 372);
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillText('Yellow corn = +50 points each — optional, grab it if you like.', W / 2, 404);
   ctx.fillStyle = 'rgba(20,12,4,0.72)';
-  rr(ctx, W / 2 - 330, 400, 660, 150, 18);
+  rr(ctx, W / 2 - 330, 428, 660, 150, 18);
   ctx.fill();
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 442);
-  ctx.fillText('SHIFT or CLICK — dash', W / 2, 478);
-  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 514);
+  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 470);
+  ctx.fillText('SHIFT or CLICK — dash', W / 2, 506);
+  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 542);
   const show = blink(t);
   ctx.fillStyle = show ? '#fff' : '#fcd34d';
   ctx.font = 'bold 34px sans-serif';
-  ctx.fillText('Press ENTER or click to play', W / 2, 606);
+  ctx.fillText('Press ENTER or click to play', W / 2, 622);
   if (best > 0) {
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 664);
+    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 680);
   }
 }
 

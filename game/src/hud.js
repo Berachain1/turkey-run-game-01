@@ -1,6 +1,7 @@
-// The in-play HUD: score and corn top-left, the escape progress bar and stage
-// top-center, lives top-right, dash meter bottom-left, and the alerts that
-// tell the player the farmer spotted them or that they are safely hidden.
+// The in-play HUD: score and corn (labelled CORN) top-left, the escape
+// progress bar and stage top-center, lives top-right, dash meter
+// bottom-left, and the alerts that tell the player the farmer spotted
+// them or that they are safely hidden.
 function heart(ctx, x, y, s, filled) {
   ctx.save();
   ctx.translate(x, y);
@@ -54,6 +55,10 @@ export function drawHud(ctx, g) {
   ctx.fillStyle = '#facc15';
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText(`${g.corn}`, 42, 57);
+  const cornW = ctx.measureText(`${g.corn}`).width;
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('CORN', 50 + cornW, 57);
   // Escape progress, top-center.
   const bx = 400;
   const bw = 480;

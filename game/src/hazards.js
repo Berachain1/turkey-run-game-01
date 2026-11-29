@@ -54,7 +54,10 @@ export class Hazards {
     return null;
   }
 
-  update(dt, turkey, sfx, onHit) {
+  // Only a knife still falling can hurt: one stuck in the ground is scenery
+  // the turkey runs past. Corn calls onCorn(x, y) when taken so the game
+  // can show the +50 where it was grabbed.
+  update(dt, turkey, sfx, onHit, onCorn) {
     for (const k of this.knives) {
       if (k.state === 'falling') {
         k.y += k.vy * dt;
@@ -84,7 +87,9 @@ export class Hazards {
       }
     }
     for (const k of this.knives) {
-      if (k.state !== 'gone' && overlap(tb, { x: k.x - 8, y: k.y, w: 30, h: 84 })) {
+      // The hitbox follows the drawn blade: 16 px wide, from the knife's
+      // tip down to where it sticks, never the wider box it used to be.
+      if (k.state === 'falling' && overlap(tb, { x: k.x, y: k.y, w: 16, h: 84 })) {
         onHit('knife');
         return;
       }
@@ -93,6 +98,7 @@ export class Hazards {
       if (!c.taken && Math.abs(turkey.x - c.x) < 46 && Math.abs(turkey.y - 40 - c.y) < 52) {
         c.taken = true;
         sfx.pickup();
+        if (onCorn) onCorn(c.x, c.y);
       }
     }
   }

@@ -68,6 +68,7 @@ class Game {
     this.alertT = 0;
     this.hitMsg = '';
     this.hitMsgT = 0;
+    this.floaters = [];
     this.lastHitCause = null;
     this.endCause = null;
     this.result = null;
@@ -97,6 +98,12 @@ class Game {
     this.hitMsg = HIT_MESSAGES[cause] || 'OUCH! — 1 life lost';
     this.hitMsgT = 1.4;
     if (this.lives <= 0) this.endGame('outOfLives', cause);
+  }
+
+  // A grabbed corn pops a floating "+50" where it was, so the player sees
+  // the corn is worth points instead of wondering what the yellow X was.
+  _cornPickup(x, y) {
+    this.floaters.push({ x, y: y - 12, t: 0.8, text: '+50' });
   }
 
   endGame(result, cause) {
@@ -190,8 +197,10 @@ class Game {
     if (this.alertT > 0) this.alertT -= dt;
     if (this.bannerT > 0) this.bannerT -= dt;
     if (this.hitMsgT > 0) this.hitMsgT -= dt;
+    for (const f of this.floaters) f.t -= dt;
+    this.floaters = this.floaters.filter((f) => f.t > 0);
     this._spawnAhead(stage);
-    this.hazards.update(dt, this.turkey, this.sfx, (cause) => this._hit(cause));
+    this.hazards.update(dt, this.turkey, this.sfx, (cause) => this._hit(cause), (x, y) => this._cornPickup(x, y));
     this.hazards.clearBehind(this.camX);
     this.corn = this.hazards.corns.filter((c) => c.taken).length;
     this.score = Math.floor(this.meters) * 10 + this.corn * 50 + this.stageBonus;
@@ -210,6 +219,7 @@ class Game {
     this.turkey.draw(ctx, this.camX, this.t);
     this.farmer.draw(ctx, this.camX, this.t);
     this.hazards.drawRest(ctx, this.camX, this.t);
+    this._drawFloaters(ctx);
     if (this.state === 'play') {
       drawHud(ctx, {
         score: this.score,
@@ -230,6 +240,23 @@ class Game {
     if (this.state === 'title') drawTitle(ctx, W, H, this.best, this.t);
     if (this.state === 'end') drawEnd(ctx, W, H, this.result, this.score, this.meters, this.best, this.t, this.endCause);
     ctx.restore();
+  }
+
+  _drawFloaters(ctx) {
+    for (const f of this.floaters) {
+      const sx = f.x - this.camX;
+      const rise = (0.8 - f.t) * 36;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, f.t / 0.35);
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.lineWidth = 5;
+      ctx.strokeText(f.text, sx, f.y - rise);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(f.text, sx, f.y - rise);
+      ctx.restore();
+    }
   }
 
   _frame(now) {
@@ -271,6 +298,8 @@ class Game {
       this.hazards.addCorn(this.turkey.x + 166, GROUND_Y - 112);
       this.hazards.addCorn(this.turkey.x + 212, GROUND_Y - 48);
       this.hazards.addHay(this.turkey.x - 260);
+      // Show the +50 the first corn pays, so the shot teaches the pickup.
+      this.floaters = [{ x: this.turkey.x + 120, y: GROUND_Y - 160, t: 0.6, text: '+50' }];
       this.meters = 320;
       this.corn = 4;
       this.score = 320 * 10 + 4 * 50;
@@ -360,6 +389,30 @@ class Game {
       this.farmer.x = this.turkey.x - 20;
       this.update(1 / 60);
       check('farmer catch still ends caught', this.state === 'end' && this.result === 'caught');
+      this.start();
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 3;
+      this.hazards.addKnife(this.turkey.x);
+      const stuck = this.hazards.knives[this.hazards.knives.length - 1];
+      stuck.state = 'stuck';
+      stuck.y = 640 - 84;
+      stuck.t = 0;
+      this.update(1 / 60);
+      check('stuck knife does not hurt', this.lives === 3 && this.state === 'play');
+      this.start();
+      this.turkey.invulnT = 0;
+      this.turkey.dashT = 0;
+      this.lives = 3;
+      this.hazards.addKnife(this.turkey.x);
+      const falling = this.hazards.knives[this.hazards.knives.length - 1];
+      falling.y = 500;
+      this.update(1 / 60);
+      check('falling knife still hurts', this.lives === 2);
+      this.start();
+      this.hazards.addCorn(this.turkey.x, this.turkey.y - 40);
+      this.update(1 / 60);
+      check('corn pickup shows +50 floater', this.corn === 1 && this.floaters.length > 0 && this.floaters[0].text === '+50');
     } catch (e) {
       out.push({ name: 'no exception: ' + e.message, pass: false });
     }
