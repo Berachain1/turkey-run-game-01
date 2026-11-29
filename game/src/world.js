@@ -146,27 +146,29 @@ function drawKitchen(ctx, camX, t, W) {
   ctx.beginPath();
   ctx.ellipse(wx + 100, 260, 110, 26, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Hanging pans: filled metal discs with a bright rim, a handle sticking
-  // out to one side and a hook up to the rod — so they read as pans hanging
-  // from the rail, not empty black rings.
+  // Hanging pans: each pan hangs by its HANDLE from the rod — the handle
+  // points straight up from the pan body to the rail, and the hook goes
+  // through the hole at the end of the handle, never into the pan body.
   for (let i = 0; i < 3; i++) {
     const px = 180 + i * 150 - (camX * 0.05 % 60);
-    // Hook from the rod down to the pan.
-    ctx.strokeStyle = '#1f2937';
-    ctx.lineWidth = 4;
+    // Handle: a vertical grip from the top of the pan body up to the rod.
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(px - 5, 280, 10, 24);
+    // Hole at the end of the handle: a small ring the hook passes through.
+    ctx.fillStyle = '#e7c9a2';
     ctx.beginPath();
-    ctx.moveTo(px, 262);
-    ctx.lineTo(px, 298);
-    ctx.stroke();
-    // Handle sticking out to the right.
+    ctx.arc(px, 274, 6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = '#1f2937';
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(px + 26, 330);
-    ctx.lineTo(px + 66, 330);
+    ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.lineCap = 'butt';
+    // Hook from the rod down through the hole in the handle.
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px, 258);
+    ctx.lineTo(px, 274);
+    ctx.stroke();
     // Pan body: filled metal disc with a bright rim and an inner ring.
     ctx.fillStyle = '#4b5563';
     ctx.beginPath();
