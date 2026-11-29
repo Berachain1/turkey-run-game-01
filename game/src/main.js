@@ -1,7 +1,7 @@
 // Gobble Dash: a turkey escapes Thanksgiving dinner. The game runs from a
 // title screen into a scrolling farmyard, barn and kitchen, chased by the
 // farmer, dodging ovens and falling carving knives, and ends caught or
-// escaped with a restart. `?shot=title|play|kitchen|end` composes one frozen
+// escaped with a restart. `?shot=title|play|kitchen|end|escaped` composes one frozen
 // frame for screenshots; `?test=flow` runs the scripted state checks.
 import { Turkey, GROUND_Y } from './turkey.js';
 import { Farmer } from './farmer.js';
@@ -342,6 +342,18 @@ class Game {
       this.result = 'caught';
       this.meters = 212;
       this.score = 1840;
+      this.turkey.x = 900;
+      this.farmer.x = this.turkey.x - 34;
+      this.farmer.state = 'chase';
+      this.camX = 0;
+    } else if (name === 'escaped') {
+      // Bos's own winning run: 1500 m to freedom, score 15550, best 1500 m.
+      // Replaces the caught end screen as the entry's fourth screenshot.
+      this.state = 'end';
+      this.result = 'escaped';
+      this.meters = 1500;
+      this.score = 15550;
+      this.best = 1500;
       this.turkey.x = 900;
       this.farmer.x = this.turkey.x - 34;
       this.farmer.state = 'chase';
