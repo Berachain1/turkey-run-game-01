@@ -18,6 +18,13 @@ const W = 1280;
 const H = 800;
 const PX_PER_M = 8;
 
+// What the hit banner says, naming the hazard that cost the life.
+const HIT_MESSAGES = {
+  oven: 'OUCH! HIT THE OVEN — 1 life lost',
+  fence: 'TRIPPED ON A FENCE! — 1 life lost',
+  knife: 'KNIFE! — 1 life lost',
+};
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -59,6 +66,10 @@ class Game {
     this.bannerT = 2.2;
     this.alert = '';
     this.alertT = 0;
+    this.hitMsg = '';
+    this.hitMsgT = 0;
+    this.lastHitCause = null;
+    this.endCause = null;
     this.result = null;
     this.spawnAt = { knife: 45, oven: 130, fence: 65, hay: 95, corn: 32 };
     this.farmer.x = -320;
@@ -76,28 +87,38 @@ class Game {
     if (this.statusEl) this.statusEl.textContent = text;
   }
 
-  _hit() {
+  _hit(cause) {
     if (this.turkey.invulnT > 0 || this.turkey.dashT > 0) return;
     this.lives -= 1;
     this.turkey.invulnT = 1.3;
     this.shake = 12;
     this.sfx.hit();
-    if (this.lives <= 0) this.endGame('caught');
+    this.lastHitCause = cause || null;
+    this.hitMsg = HIT_MESSAGES[cause] || 'OUCH! — 1 life lost';
+    this.hitMsgT = 1.4;
+    if (this.lives <= 0) this.endGame('outOfLives', cause);
   }
 
-  endGame(result) {
+  endGame(result, cause) {
     if (this.state === 'end') return;
     this.state = 'end';
     this.result = result;
+    this.endCause = cause || null;
     this.best = Math.max(this.best, Math.floor(this.meters));
     try {
       localStorage.setItem('gobbleDashBest', String(this.best));
     } catch {
       // Best distance is a nicety, never a crash.
     }
-    if (result === 'caught') this.sfx.caught();
+    if (result === 'caught' || result === 'outOfLives') this.sfx.caught();
     else this.sfx.escaped();
-    this._announce(result === 'caught' ? 'Caught by the farmer.' : 'Escaped to freedom!');
+    this._announce(
+      result === 'caught'
+        ? 'Caught by the farmer.'
+        : result === 'outOfLives'
+          ? 'Out of lives.'
+          : 'Escaped to freedom!'
+    );
   }
 
   _spawnAhead(stage) {
@@ -168,8 +189,9 @@ class Game {
     else if (this.alert === 'hidden') this.alert = '';
     if (this.alertT > 0) this.alertT -= dt;
     if (this.bannerT > 0) this.bannerT -= dt;
+    if (this.hitMsgT > 0) this.hitMsgT -= dt;
     this._spawnAhead(stage);
-    this.hazards.update(dt, this.turkey, this.sfx, () => this._hit());
+    this.hazards.update(dt, this.turkey, this.sfx, (cause) => this._hit(cause));
     this.hazards.clearBehind(this.camX);
     this.corn = this.hazards.corns.filter((c) => c.taken).length;
     this.score = Math.floor(this.meters) * 10 + this.corn * 50 + this.stageBonus;
@@ -200,11 +222,13 @@ class Game {
         alertT: this.alertT,
         banner: this.banner,
         bannerT: this.bannerT,
+        hitMsg: this.hitMsg,
+        hitMsgT: this.hitMsgT,
         best: this.best,
       });
     }
     if (this.state === 'title') drawTitle(ctx, W, H, this.best, this.t);
-    if (this.state === 'end') drawEnd(ctx, W, H, this.result, this.score, this.meters, this.best, this.t);
+    if (this.state === 'end') drawEnd(ctx, W, H, this.result, this.score, this.meters, this.best, this.t, this.endCause);
     ctx.restore();
   }
 
@@ -308,13 +332,15 @@ class Game {
       this.lives = 3;
       this._hit();
       check('hit costs a life', this.lives === 2);
+      check('hit shows a message', this.hitMsg.length > 0 && this.hitMsgT > 0);
       this.turkey.invulnT = 0;
       this.turkey.dashT = 0;
-      this._hit();
+      this._hit('knife');
+      check('knife hit names the knife', this.hitMsg.includes('KNIFE') && this.lastHitCause === 'knife');
       this.turkey.invulnT = 0;
       this.turkey.dashT = 0;
-      this._hit();
-      check('three hits end caught', this.state === 'end' && this.result === 'caught');
+      this._hit('oven');
+      check('three hazard hits end out of lives, not caught', this.state === 'end' && this.result === 'outOfLives' && this.endCause === 'oven');
       this.start();
       check('restart works', this.state === 'play' && this.lives === 3);
       this.turkey.x = 120 + 1501 * PX_PER_M;
@@ -329,6 +355,11 @@ class Game {
       this.farmer.x = this.turkey.x - 300;
       this.update(1 / 60);
       check('farmer chases a visible turkey', this.farmer.state === 'chase');
+      this.start();
+      this.turkey.y = 640;
+      this.farmer.x = this.turkey.x - 20;
+      this.update(1 / 60);
+      check('farmer catch still ends caught', this.state === 'end' && this.result === 'caught');
     } catch (e) {
       out.push({ name: 'no exception: ' + e.message, pass: false });
     }

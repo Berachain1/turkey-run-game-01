@@ -102,6 +102,27 @@ export function drawHud(ctx, g) {
     ctx.textAlign = 'center';
     ctx.fillText('HIDDEN — the farmer cannot see you', W / 2, 148);
   }
+  // Hit banner: a big centred pill naming what hurt the turkey, mid-screen
+  // below the stage banner (y 320) and the spotted alert (y 150).
+  if (g.hitMsg && g.hitMsgT > 0) {
+    const alpha = Math.min(1, g.hitMsgT * 2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(g.hitMsg).width;
+    const pw = tw + 64;
+    const ph = 68;
+    const px = W / 2 - pw / 2;
+    const py = 440 - ph / 2;
+    ctx.fillStyle = 'rgba(20,8,4,0.82)';
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, ph, 16);
+    ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillText(g.hitMsg, W / 2, 440 + 12);
+    ctx.restore();
+  }
   if (g.bannerT > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, g.bannerT);

@@ -102,26 +102,41 @@ export function drawTitle(ctx, W, H, best, t) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 30px sans-serif';
   ctx.fillText("A turkey's great escape from Thanksgiving dinner", W / 2, 300);
+  // The goal, in plain words: where to run, what to dodge.
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('Run 1500 m to the woods — 3 lives.', W / 2, 342);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillText("Jump the ovens and fences, dodge the falling knives, don't let the farmer catch you.", W / 2, 374);
   ctx.fillStyle = 'rgba(20,12,4,0.72)';
-  rr(ctx, W / 2 - 330, 350, 660, 150, 18);
+  rr(ctx, W / 2 - 330, 400, 660, 150, 18);
   ctx.fill();
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 392);
-  ctx.fillText('SHIFT or CLICK — dash', W / 2, 428);
-  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 464);
+  ctx.fillText('ARROWS / WASD — move and jump', W / 2, 442);
+  ctx.fillText('SHIFT or CLICK — dash', W / 2, 478);
+  ctx.fillText('H near a haystack — hide from the farmer', W / 2, 514);
   const show = blink(t);
   ctx.fillStyle = show ? '#fff' : '#fcd34d';
   ctx.font = 'bold 34px sans-serif';
-  ctx.fillText('Press ENTER or click to play', W / 2, 580);
+  ctx.fillText('Press ENTER or click to play', W / 2, 606);
   if (best > 0) {
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 640);
+    ctx.fillText(`Best escape: ${Math.floor(best)} m`, W / 2, 664);
   }
 }
 
-export function drawEnd(ctx, W, H, result, score, meters, best, t) {
+// What the out-of-lives end screen says, naming the hazard that finished
+// the run. The 'at X m' suffix is added by drawEnd.
+const OUT_OF_LIVES_LINES = {
+  oven: 'The oven got you one time too many',
+  knife: 'The third knife finished the run',
+  fence: 'The fence tripped you for the last time',
+};
+
+export function drawEnd(ctx, W, H, result, score, meters, best, t, cause) {
   ctx.fillStyle = result === 'escaped' ? 'rgba(16,60,24,0.82)' : 'rgba(64,10,10,0.82)';
   ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center';
@@ -133,6 +148,16 @@ export function drawEnd(ctx, W, H, result, score, meters, best, t) {
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 30px sans-serif';
     ctx.fillText(`You made it ${Math.floor(meters)} m to freedom!`, W / 2, 480);
+  } else if (result === 'outOfLives') {
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 96px sans-serif';
+    ctx.fillText('OUT OF LIVES!', W / 2, 180);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText(`${OUT_OF_LIVES_LINES[cause] || 'Three hits ended the run'} at ${Math.floor(meters)} m.`, W / 2, 300);
+    ctx.font = '26px sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('So close — one more run and the woods are yours.', W / 2, 348);
   } else {
     ctx.fillStyle = '#fca5a5';
     ctx.font = 'bold 96px sans-serif';
